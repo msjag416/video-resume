@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Walk Timer">
+<meta name="theme-color" content="#16a34a">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Japanese Walking Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: energetic, simple, easy to read from a treadmill at arm's length
+   IDEA: a treadmill console display, one big readout that changes colour with the phase
+   PICTURE: the full-width phase panel with the giant countdown and the 15-block workout strip
+   COLOUR and TYPE: white ground; warm-up sunflower, hard tomato red, easy cobalt; Barlow Condensed digits, Barlow text
+   LAYOUT: panel on top, controls under it, schedule list below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1013);--ink:light-dark(#111418,#f2f3f5);--soft:light-dark(#5b6370,#a3aab5);--line:light-dark(#e6e8ec,#262a31);--card:light-dark(#f4f5f7,#181b20);
+--warm:#2f6bff;--hard:#16a34a;--easy:#ffc83d;--done:#1d1f24}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left))}
+h1{font:800 30px/1.05 "Barlow Condensed",sans-serif;margin:4px 0 2px;text-wrap:balance}
+.sub{color:var(--soft);margin:0 0 14px;font-size:15px}
+.panel{--c:var(--warm);background:var(--c);color:#fff;border-radius:22px;padding:18px 20px 20px;transition:background .35s;position:relative;overflow:hidden}
+.panel.easy{color:#111}
+body.big .wrap>h1,body.big .sub,body.big .totals,body.big .opts,body.big h2,body.big ol,body.big .note{display:none}
+body.big .panel{min-height:calc(100svh - 230px - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:center}
+body.big .clock{font-size:clamp(120px,40vw,260px)}
+.panel.hard{--c:var(--hard)}.panel.easy{--c:var(--easy)}.panel.done{--c:var(--done)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.phase{font:800 clamp(30px,8vw,46px)/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.01em}
+.round{font:600 20px/1 "Barlow Condensed",sans-serif;opacity:.9;white-space:nowrap}
+.clock{font:800 clamp(96px,30vw,190px)/.95 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;text-align:center;margin:10px 0 4px}
+.hint{text-align:center;font-weight:600;font-size:17px;opacity:.92;min-height:1.5em}
+.bar{height:10px;border-radius:9px;background:rgba(0,0,0,.18);margin-top:14px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:currentColor;border-radius:9px}
+.strip{display:flex;gap:3px;margin:16px 0 6px;height:30px}
+.strip b{border-radius:5px;position:relative;overflow:hidden;opacity:.35}
+.strip b.w{background:var(--warm)}.strip b.h{background:var(--hard)}.strip b.e{background:var(--easy)}
+.strip b.past{opacity:1}.strip b.now{opacity:1;outline:3px solid var(--ink);outline-offset:1px}
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 16px}
+.tot{background:var(--card);border-radius:14px;padding:10px 12px}
+.tot span{display:block;color:var(--soft);font-size:13px}
+.tot strong{font:800 28px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.controls{display:grid;grid-template-columns:1fr 2fr 1fr;gap:10px}
+button{font:700 18px/1 Barlow,sans-serif;min-height:56px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--easy);outline-offset:2px}
+#go{background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:22px;min-height:72px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
+.opts label{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:12px;padding:10px 14px;min-height:44px;font-weight:600;cursor:pointer}
+.opts input{width:20px;height:20px;accent-color:var(--easy)}
+h2{font:800 24px/1.1 "Barlow Condensed",sans-serif;margin:26px 0 8px}
+ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+li{display:grid;grid-template-columns:4.2em 1fr auto;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line)}
+li time{font:700 18px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;color:var(--soft);white-space:nowrap}
+li .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px}
+li .len{color:var(--soft);white-space:nowrap}
+li.now{background:var(--card);font-weight:700}li.past{opacity:.45}
+.note{color:var(--soft);font-size:14px;margin-top:14px}
+@media(max-width:420px){.round{font-size:17px}.tot strong{font-size:23px}button{font-size:16px}}
+@media(prefers-reduced-motion:reduce){.panel{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Japanese Walking Timer</h1>
+  <p class="sub">2 min warm-up, then 40 min of 3 min hard and 3 min easy. 42 minutes total.</p>
+
+  <section class="panel" id="panel" aria-live="polite">
+    <div class="top"><div class="phase" id="phase">Warm-up</div><div class="round" id="round">Get ready</div></div>
+    <div class="clock" id="clock">2:00</div>
+    <div class="hint" id="hint">Tap Start when you're on the treadmill</div>
+    <div class="bar"><i id="fill"></i></div>
+  </section>
+
+  <div class="strip" id="strip" aria-hidden="true"></div>
+
+  <div class="totals">
+    <div class="tot"><span>Elapsed</span><strong id="el">0:00</strong></div>
+    <div class="tot"><span>Remaining</span><strong id="rem">42:00</strong></div>
+    <div class="tot"><span>Hard minutes</span><strong id="hm">0 / 21</strong></div>
+  </div>
+
+  <div class="controls">
+    <button id="back" aria-label="Previous segment">◀ Back</button>
+    <button id="go">Start</button>
+    <button id="skip" aria-label="Next segment">Skip ▶</button>
+  </div>
+  <div class="row2"><button id="reset">Reset</button><button id="full">Big view</button></div>
+
+  <div class="opts">
+    <label><input type="checkbox" id="oBeep" checked> Beeps</label>
+    <label><input type="checkbox" id="oVoice" checked> Voice</label>
+    <label><input type="checkbox" id="oBuzz" checked> Vibrate</label>
+  </div>
+
+  <h2>Your workout</h2>
+  <ol id="list"></ol>
+  <p class="note">Hard pace: you can talk, but only in short bursts. Easy pace: a comfortable stroll. Beeps count down the last 3 seconds of every block. On iPhone, set Auto-Lock to Never during your walk so the beeps and voice keep going, and turn off silent mode.</p>
+</div>
+
+<script>
+{
+const NAMES={w:"Warm-up",h:"Hard walk",e:"Easy walk"};
+const SEG=[{k:"w",s:120}];
+for(let i=0;i<6;i++)SEG.push({k:"h",s:180},{k:"e",s:180});
+SEG.push({k:"h",s:180},{k:"e",s:60});
+let t0=0;SEG.forEach(g=>{g.at=t0;t0+=g.s});
+const TOTAL=t0,HARD=SEG.filter(g=>g.k==="h").reduce((a,g)=>a+g.s,0);
+const $=id=>document.getElementById(id);
+const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+const fmtUp=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+
+let running=false,base=0,startedAt=0,lastIdx=-1,lastBeep=-1,timer=null,ac=null,lock=null;
+const opt={beep:$("oBeep"),voice:$("oVoice"),buzz:$("oBuzz")};
+
+const roundOf=i=>{const g=SEG[i];if(g.k==="w")return "Warm-up";let r=0;for(let j=1;j<=i;j++)if(SEG[j].k==="h")r++;return "Round "+r+" of 7"};
+
+$("strip").innerHTML=SEG.map(g=>`<b class="${g.k}" style="flex:${g.s}"></b>`).join("");
+$("list").innerHTML=SEG.map((g,i)=>`<li><time>${fmtUp(g.at)}</time><span><i class="dot" style="background:var(--${g.k==="w"?"warm":g.k==="h"?"hard":"easy"})"></i>${NAMES[g.k]}${g.k==="w"?"":" · "+roundOf(i).replace(" of 7","")}</span><span class="len">${g.s/60} min</span></li>`).join("")+`<li><time>${fmtUp(TOTAL)}</time><span><i class="dot" style="background:var(--done)"></i>Done</span><span class="len"></span></li>`;
+const blocks=[...$("strip").children],rows=[...$("list").children];
+
+const elapsed=()=>Math.min(TOTAL,base+(running?(Date.now()-startedAt)/1000:0));
+const idxAt=e=>{for(let i=SEG.length-1;i>=0;i--)if(e>=SEG[i].at)return i;return 0};
+
+function tone(f,d,v){if(!opt.beep.checked||!ac)return;try{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.type="sine";g.gain.setValueAtTime(v||.35,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function say(txt){if(!opt.voice.checked)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.rate=1;speechSynthesis.speak(u)}catch(e){}}
+function buzz(p){if(!opt.buzz.checked)return;try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+async function wake(on){try{if(on&&navigator.wakeLock&&!lock){lock=await navigator.wakeLock.request("screen");lock.addEventListener("release",()=>lock=null)}else if(!on&&lock){await lock.release();lock=null}}catch(e){lock=null}}
+
+function save(){try{localStorage.setItem("jw-timer",JSON.stringify({base:elapsed(),running,at:Date.now()}))}catch(e){}}
+
+function render(){
+  const e=elapsed(),done=e>=TOTAL,i=done?SEG.length:idxAt(e),g=SEG[Math.min(i,SEG.length-1)];
+  const left=done?0:g.at+g.s-e;
+  const p=$("panel");p.className="panel "+(done?"done":g.k==="w"?"":g.k==="h"?"hard":"easy");
+  $("phase").textContent=done?"Workout done":NAMES[g.k];
+  $("round").textContent=done?"42 minutes":(e===0&&!running?"Get ready":roundOf(i));
+  $("clock").textContent=done?"0:00":fmt(left);
+  $("fill").style.width=done?"100%":((e-g.at)/g.s*100)+"%";
+  const nx=SEG[i+1];
+  $("hint").textContent=done?"Great work. Tap Reset to go again.":(e===0&&!running)?"Tap Start when you're on the treadmill":!running?"Paused":nx?"Next: "+NAMES[nx.k]+" for "+(nx.s/60)+" min":"Last block. Finish strong.";
+  $("el").textContent=fmtUp(e);$("rem").textContent=fmt(TOTAL-e);
+  let hd=0;SEG.forEach(s=>{if(s.k==="h")hd+=Math.max(0,Math.min(s.s,e-s.at))});
+  $("hm").textContent=Math.floor(hd/60)+" / "+HARD/60;
+  blocks.forEach((b,j)=>b.className=SEG[j].k+(j<i?" past":j===i?" now":""));
+  rows.forEach((r,j)=>r.className=j<i?"past":j===i?"now":"");
+  $("go").textContent=done?"Done":running?"Pause":e>0?"Resume":"Start";
+  $("go").disabled=done;
+  return {e,i,left,done};
+}
+
+function tick(){
+  const {i,left,done}=render();
+  if(!running)return;
+  if(done){base=TOTAL;running=false;clearInterval(timer);tone(880,.25);setTimeout(()=>tone(1175,.6),280);say("Workout complete. Great job.");buzz([300,120,300,120,600]);wake(false);save();render();return}
+  if(i!==lastIdx){if(lastIdx!==-1){const g=SEG[i];tone(g.k==="h"?988:660,.7,.45);say(g.k==="h"?"Hard walk. Three minutes.":g.s===60?"Easy walk. One minute.":"Easy walk. Three minutes.");buzz(g.k==="h"?[250,100,250]:[500])}lastIdx=i;lastBeep=-1}
+  const sec=Math.ceil(left);
+  if(sec<=3&&sec>=1&&sec!==lastBeep){lastBeep=sec;tone(520,.15)}
+  if(Math.floor(elapsed())%5===0)save();
+}
+
+function start(){
+  try{if(navigator.audioSession)navigator.audioSession.type="ambient"}catch(e){}
+  if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  try{ac&&ac.resume()}catch(e){}
+  running=true;startedAt=Date.now();
+  if(base===0){lastIdx=0;say("Warm-up. Two minutes.");tone(660,.4)}else lastIdx=idxAt(base);
+  lastBeep=-1;clearInterval(timer);timer=setInterval(tick,200);wake(true);save();tick();
+}
+function pause(){base=elapsed();running=false;clearInterval(timer);wake(false);save();render()}
+function jump(to){const was=running;base=Math.max(0,Math.min(TOTAL,to));startedAt=Date.now();lastIdx=idxAt(base);lastBeep=-1;save();if(was)tick();else render()}
+
+$("go").addEventListener("click",()=>running?pause():start());
+$("skip").addEventListener("click",()=>{const i=idxAt(elapsed());jump(i+1<SEG.length?SEG[i+1].at:TOTAL)});
+$("back").addEventListener("click",()=>{const e=elapsed(),i=idxAt(e);jump(e-SEG[i].at>3||i===0?SEG[i].at:SEG[i-1].at)});
+$("reset").addEventListener("click",()=>{running=false;clearInterval(timer);base=0;lastIdx=-1;wake(false);try{speechSynthesis.cancel()}catch(e){}save();render()});
+$("full").addEventListener("click",()=>{const on=document.body.classList.toggle("big");$("full").textContent=on?"Normal view":"Big view";window.scrollTo(0,0)});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&running){wake(true);tick()}});
+
+try{const s=JSON.parse(localStorage.getItem("jw-timer")||"null");if(s&&s.base>0&&s.base<TOTAL&&Date.now()-s.at<3*3600e3){base=s.base}}catch(e){}
+render();
+}
+</script>
+</body>
+</html>
